@@ -1,0 +1,101 @@
+* {
+    font-family: 'Cairo', sans-serif;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body {
+    background-color: #08080a;
+    color: #f4f4f6;
+    overflow-x: hidden;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: #08080a;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #272732;
+    border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #d4af37;
+}
+
+/* Hide horizontal scrollbar for clean carousels */
+.no-scrollbar::-webkit-scrollbar {
+    display: none;
+}
+
+.no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+}
+
+/* Glassmorphism Utilities */
+.glass {
+    background: rgba(17, 17, 22, 0.72);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-strong {
+    background: rgba(12, 12, 16, 0.92);
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.gold-glow {
+    box-shadow: 0 0 25px rgba(212, 175, 55, 0.25);
+}
+
+.crimson-glow {
+    box-shadow: 0 0 25px rgba(155, 17, 30, 0.45);
+}
+
+/* Card Hover Effect */
+.media-card {
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.32s ease, border-color 0.32s ease;
+}
+
+.media-card:hover {
+    transform: translateY(-6px) scale(1.02);
+    border-color: rgba(212, 175, 55, 0.45);
+    box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.8), 0 0 20px rgba(212, 175, 55, 0.15);
+}
+
+/* Hero Gradient Masks */
+.hero-gradient-bottom {
+    background: linear-gradient(to top, #08080a 5%, rgba(8, 8, 10, 0.85) 35%, rgba(8, 8, 10, 0.2) 75%, rgba(8, 8, 10, 0.6) 100%);
+}
+
+.hero-gradient-side {
+    background: linear-gradient(to left, rgba(8, 8, 10, 0.95) 0%, rgba(8, 8, 10, 0.55) 50%, rgba(8, 8, 10, 0.1) 100%);
+}
+
+/* Range input styling for video player */
+input[type="range"] {
+    -webkit-appearance: none;
+    background: rgba(255, 255, 255, 0.2);
+    height: 5px;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #d4af37;
+    box-shadow: 0 0 10px rgba(212, 175, 55, 0.8);
+    cursor: pointer;
+}

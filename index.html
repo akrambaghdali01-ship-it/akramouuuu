@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>STREAMX | سينما بلس - بث مباشر وأفلام</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- HLS.js for .m3u8 Live Streams -->
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        obsidian: '#08080a',
+                        surface: '#111116',
+                        card: '#16161d',
+                        gold: '#d4af37',
+                        goldLight: '#f3d060',
+                        crimson: '#9b111e',
+                        crimsonBright: '#e11d48',
+                    },
+                    animation: {
+                        'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'fade-in': 'fadeIn 0.35s ease-out forwards',
+                        'slide-up': 'slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        },
+                        slideUp: {
+                            '0%': { opacity: '0', transform: 'translateY(24px) scale(0.98)' },
+                            '100%': { opacity: '1', transform: 'translateY(0) scale(1)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body class="bg-obsidian text-white min-h-screen pb-24 md:pb-12 selection:bg-gold selection:text-black">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none w-[90%] max-w-md"></div>
+
+    <!-- Top Glassmorphic Header -->
+    <header class="fixed top-0 inset-x-0 z-40 glass border-b border-white/10 transition-all duration-300" id="main-header">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 md:h-20 flex items-center justify-between gap-3">
+            
+            <!-- Brand Logo -->
+            <div class="flex items-center gap-3 cursor-pointer shrink-0" onclick="resetFilters()">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-crimson via-crimsonBright to-gold p-[1.5px] shadow-lg">
+                    <div class="w-full h-full bg-obsidian rounded-[10px] flex items-center justify-center">
+                        <i class="ph-fill ph-play-circle text-2xl text-gold"></i>
+                    </div>
+                </div>
+                <div class="flex flex-col">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-black text-lg md:text-xl tracking-wider bg-gradient-to-l from-goldLight via-gold to-white bg-clip-text text-transparent">STREAMX</span>
+                        <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-crimson/80 text-white border border-crimsonBright/40">PRO</span>
+                    </div>
+                    <span class="text-[11px] text-zinc-400 -mt-1 font-medium">سينما بلس • بث مباشر</span>
+                </div>
+            </div>
+
+            <!-- Desktop Category Navigation -->
+            <nav class="hidden lg:flex items-center gap-1.5 bg-white/5 p-1.5 rounded-2xl border border-white/10">
+                <button onclick="setCategory('all')" data-cat="all" class="cat-btn active px-4 py-1.5 rounded-xl text-sm font-bold transition-all bg-gradient-to-r from-gold to-goldLight text-black shadow">الكل</button>
+                <button onclick="setCategory('live')" data-cat="live" class="cat-btn px-4 py-1.5 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white transition-all flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-crimsonBright animate-ping"></span>
+                    بث مباشر ومباريات
+                </button>
+                <button onclick="setCategory('movie')" data-cat="movie" class="cat-btn px-4 py-1.5 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white transition-all">أفلام</button>
+                <button onclick="setCategory('series')" data-cat="series" class="cat-btn px-4 py-1.5 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white transition-all">مسلسلات</button>
+                <button onclick="setCategory('anime')" data-cat="anime" class="cat-btn px-4 py-1.5 rounded-xl text-sm font-semibold text-zinc-300 hover:text-white transition-all">أنمي</button>
+            </nav>
+
+            <!-- Search Bar & Quick Actions -->
+            <div class="flex items-center gap-2.5 flex-1 max-w-xs md:max-w-sm justify-end">
+                <div class="relative w-full">
+                    <i class="ph ph-magnifying-glass absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 text-lg"></i>
+                    <input 
+                        type="text" 
+                        id="search-input"
+                        oninput="handleSearch(this.value)"
+                        placeholder="ابحث عن فيلم، مسلسل، قناة..." 
+                        class="w-full bg-white/5 hover:bg-white/10 focus:bg-surface text-sm text-white placeholder-zinc-400 rounded-xl pr-10 pl-8 py-2.5 border border-white/10 focus:border-gold/60 focus:outline-none transition-all"
+                    >
+                    <button id="clear-search" onclick="clearSearch()" class="hidden absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white">
+                        <i class="ph-bold ph-x text-sm"></i>
+                    </button>
+                </div>
+
+                <!-- Watchlist Button (Desktop) -->
+                <button onclick="toggleWatchlistView()" id="desktop-watchlist-btn" title="المفضلة" class="hidden md:flex items-center justify-center w-10 h-10 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-gold transition-all relative shrink-0">
+                    <i class="ph ph-bookmark-simple text-xl"></i>
+                    <span id="watchlist-badge" class="hidden absolute -top-1 -left-1 w-4 h-4 rounded-full bg-crimsonBright text-[10px] font-bold flex items-center justify-center text-white">0</span>
+                </button>
+
+                <!-- Settings / Custom Stream Modal Button -->
+                <button onclick="openSettingsModal()" title="إدارة المصادر والإعدادات" class="flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-white/10 to-white/5 hover:border-gold/50 border border-white/10 text-gold transition-all shrink-0">
+                    <i class="ph ph-sliders-horizontal text-xl"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Mobile Horizontal Category Pills -->
+        <div class="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar px-4 pb-3 pt-1">
+            <button onclick="setCategory('all')" data-cat="all" class="cat-btn active shrink-0 px-4 py-1.5 rounded-xl text-xs font-bold bg-gradient-to-r from-gold to-goldLight text-black">الكل</button>
+            <button onclick="setCategory('live')" data-cat="live" class="cat-btn shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-zinc-300 border border-white/10 flex items-center gap-1.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-crimsonBright animate-ping"></span>
+                بث مباشر ومباريات
+            </button>
+            <button onclick="setCategory('movie')" data-cat="movie" class="cat-btn shrink-0 px-4 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-zinc-300 border border-white/10">أفلام</button>
+            <button onclick="setCategory('series')" data-cat="series" class="cat-btn shrink-0 px-4 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-zinc-300 border border-white/10">مسلسلات</button>
+            <button onclick="setCategory('anime')" data-cat="anime" class="cat-btn shrink-0 px-4 py-1.5 rounded-xl text-xs font-semibold bg-white/5 text-zinc-300 border border-white/10">أنمي</button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="pt-28 lg:pt-20">
+
+        <!-- Hero Spotlight Banner -->
+        <section id="hero-section" class="relative w-full h-[66vh] min-h-[460px] max-h-[680px] overflow-hidden">
+            <!-- Dynamic Background Image -->
+            <img id="hero-bg" src="" alt="Featured" class="w-full h-full object-cover object-center scale-105 transition-all duration-700">
+            
+            <!-- Cinematic Gradient Overlays -->
+            <div class="absolute inset-0 hero-gradient-bottom"></div>
+            <div class="absolute inset-0 hero-gradient-side"></div>
+
+            <!-- Hero Content -->
+            <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 h-full flex flex-col justify-end pb-10 md:pb-16">
+                <div class="max-w-2xl space-y-4 animate-slide-up">
+                    <!-- Badges -->
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <span id="hero-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold bg-crimson text-white border border-crimsonBright/50 crimson-glow">
+                            <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                            مباشر الآن • قمة الدوري
+                        </span>
+                        <span id="hero-rating" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold glass text-gold border-gold/30">
+                            <i class="ph-fill ph-star"></i> 9.4
+                        </span>
+                        <span id="hero-meta" class="text-xs font-semibold text-zinc-300 bg-white/10 px-2.5 py-1 rounded-full">
+                            4K UHD • تعليق عربي
+                        </span>
+                    </div>
+
+                    <!-- Title -->
+                    <h1 id="hero-title" class="text-3xl sm:text-5xl md:text-6xl font-black text-white leading-tight drop-shadow-2xl">
+                        كلاسيكو الأرض: ريال مدريد × برشلونة
+                    </h1>
+
+                    <!-- Synopsis -->
+                    <p id="hero-desc" class="text-sm sm:text-base text-zinc-300 line-clamp-2 sm:line-clamp-3 leading-relaxed max-w-xl">
+                        تغطية حصرية ومباشرة لأقوى مواجهات الموسم الكروي بجودة فائقة وبدون تقطيع مع استوديو تحليلي متكامل قبل وبعد المباراة.
+                    </p>
+
+                    <!-- Action Buttons -->
+                    <div class="flex flex-wrap items-center gap-3 pt-2">
+                        <button id="hero-play-btn" class="flex items-center gap-2.5 px-7 py-3.5 rounded-2xl bg-gradient-to-l from-goldLight via-gold to-amber-500 hover:brightness-110 text-black font-extrabold text-sm sm:text-base transition-all transform active:scale-95 gold-glow">
+                            <i class="ph-fill ph-play text-xl"></i>
+                            <span>مشاهدة الآن</span>
+                        </button>
+
+                        <button id="hero-watchlist-btn" class="flex items-center gap-2 px-5 py-3.5 rounded-2xl glass hover:bg-white/15 text-white font-bold text-sm sm:text-base transition-all transform active:scale-95">
+                            <i class="ph ph-plus text-xl text-gold"></i>
+                            <span>المفضلة</span>
+                        </button>
+
+                        <button id="hero-info-btn" class="flex items-center justify-center w-12 h-12 rounded-2xl glass hover:bg-white/15 text-zinc-200 hover:text-gold transition-all" title="التفاصيل">
+                            <i class="ph ph-info text-2xl"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Hero Spotlight Switcher Dots -->
+                <div id="hero-dots" class="flex items-center gap-2 mt-6"></div>
+            </div>
+        </section>
+
+        <!-- Search / Filtered Results View (Hidden by default) -->
+        <section id="filtered-section" class="hidden max-w-7xl mx-auto px-4 sm:px-6 py-8 animate-fade-in">
+            <div class="flex items-center justify-between mb-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-1.5 h-7 rounded-full bg-gradient-to-b from-gold to-crimson"></div>
+                    <h2 id="filtered-title" class="text-xl sm:text-2xl font-extrabold text-white">نتائج البحث</h2>
+                    <span id="filtered-count" class="text-xs font-bold px-2.5 py-1 rounded-full bg-white/10 text-gold">0</span>
+                </div>
+                <button onclick="resetFilters()" class="text-xs sm:text-sm font-bold text-gold hover:underline flex items-center gap-1">
+                    <span>عرض الكل</span>
+                    <i class="ph ph-arrow-left"></i>
+                </button>
+            </div>
+            <div id="filtered-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 sm:gap-5"></div>
+        </section>
+
+        <!-- Categorized Carousels Container -->
+        <div id="carousels-container" class="max-w-7xl mx-auto px-4 sm:px-6 space-y-10 mt-4">
+
+            <!-- 1. Live TV & Sports Channels -->
+            <section class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <span class="relative flex h-3 w-3">
+                            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-crimsonBright opacity-75"></span>
+                            <span class="relative inline-flex rounded-full h-3 w-3 bg-crimsonBright"></span>
+                        </span>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-white">البث المباشر والمباريات</h2>
+                    </div>
+                    <button onclick="setCategory('live')" class="text-xs sm:text-sm font-bold text-zinc-400 hover:text-gold transition-colors flex items-center gap-1">
+                        <span>جميع القنوات</span>
+                        <i class="ph ph-caret-left"></i>
+                    </button>
+                </div>
+                <div id="live-carousel" class="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x"></div>
+            </section>
+
+            <!-- 2. Trending Movies -->
+            <section class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-1.5 h-6 rounded-full bg-gold"></div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-white">أفلام رائجة</h2>
+                    </div>
+                    <button onclick="setCategory('movie')" class="text-xs sm:text-sm font-bold text-zinc-400 hover:text-gold transition-colors flex items-center gap-1">
+                        <span>المزيد</span>
+                        <i class="ph ph-caret-left"></i>
+                    </button>
+                </div>
+                <div id="movies-carousel" class="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x"></div>
+            </section>
+
+            <!-- 3. Featured Series -->
+            <section class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-1.5 h-6 rounded-full bg-crimsonBright"></div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-white">مسلسلات مختارة</h2>
+                    </div>
+                    <button onclick="setCategory('series')" class="text-xs sm:text-sm font-bold text-zinc-400 hover:text-gold transition-colors flex items-center gap-1">
+                        <span>المزيد</span>
+                        <i class="ph ph-caret-left"></i>
+                    </button>
+                </div>
+                <div id="series-carousel" class="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x"></div>
+            </section>
+
+            <!-- 4. Anime Section -->
+            <section class="space-y-4">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-1.5 h-6 rounded-full bg-amber-400"></div>
+                        <h2 class="text-lg sm:text-2xl font-extrabold text-white">عالم الأنمي</h2>
+                    </div>
+                    <button onclick="setCategory('anime')" class="text-xs sm:text-sm font-bold text-zinc-400 hover:text-gold transition-colors flex items-center gap-1">
+                        <span>المزيد</span>
+                        <i class="ph ph-caret-left"></i>
+                    </button>
+                </div>
+                <div id="anime-carousel" class="flex gap-4 overflow-x-auto no-scrollbar pb-2 snap-x"></div>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Bottom Mobile Navigation Bar (APK Feel) -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 glass-strong border-t border-white/10 px-2 py-2 flex items-center justify-around">
+        <button onclick="resetFilters(); setMobileNav(this)" class="mobile-nav-btn active flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-gold">
+            <i class="ph-fill ph-house text-xl"></i>
+            <span class="text-[11px] font-bold">الرئيسية</span>
+        </button>
+        <button onclick="setCategory('live'); setMobileNav(this)" class="mobile-nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-zinc-400">
+            <i class="ph ph-broadcast text-xl"></i>
+            <span class="text-[11px] font-semibold">القنوات</span>
+        </button>
+        <button onclick="toggleWatchlistView(); setMobileNav(this)" class="mobile-nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-zinc-400 relative">
+            <i class="ph ph-bookmark-simple text-xl"></i>
+            <span class="text-[11px] font-semibold">المفضلة</span>
+            <span id="mobile-watchlist-badge" class="hidden absolute top-0.5 right-3 w-4 h-4 rounded-full bg-crimsonBright text-[9px] font-bold flex items-center justify-center text-white">0</span>
+        </button>
+        <button onclick="openSettingsModal()" class="mobile-nav-btn flex flex-col items-center gap-1 py-1 px-3 rounded-xl text-zinc-400">
+            <i class="ph ph-gear-six text-xl"></i>
+            <span class="text-[11px] font-semibold">الإعدادات</span>
+        </button>
+    </nav>
+
+    <!-- ===================================================================== -->
+    <!-- DETAILS & EPISODE SELECTOR MODAL                                      -->
+    <!-- ===================================================================== -->
+    <div id="details-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md animate-fade-in">
+        <div class="glass-strong w-full max-w-3xl max-h-[90vh] rounded-3xl overflow-hidden border border-white/15 shadow-2xl flex flex-col animate-slide-up relative">
+            
+            <!-- Close Button -->
+            <button onclick="closeDetailsModal()" class="absolute top-4 left-4 z-20 w-10 h-10 rounded-full bg-black/60 hover:bg-crimson text-white flex items-center justify-center border border-white/15 transition-all">
+                <i class="ph-bold ph-x text-lg"></i>
+            </button>
+
+            <!-- Scrollable Content -->
+            <div class="overflow-y-auto no-scrollbar">
+                <!-- Banner Header -->
+                <div class="relative h-56 sm:h-72 w-full">
+                    <img id="modal-backdrop" src="" alt="" class="w-full h-full object-cover">
+                    <div class="absolute inset-0 bg-gradient-to-t from-[#0c0c10] via-[#0c0c10]/60 to-transparent"></div>
+                    
+                    <div class="absolute bottom-4 right-5 left-5 flex items-end gap-4">
+                        <img id="modal-poster" src="" alt="" class="w-24 sm:w-28 aspect-[2/3] object-cover rounded-2xl border-2 border-gold/40 shadow-xl hidden sm:block">
+                        <div class="space-y-1.5 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="modal-type-badge" class="px-2.5 py-0.5 rounded-md text-[11px] font-extrabold bg-gold text-black">فيلم</span>
+                                <span id="modal-rating" class="text-xs font-bold text-gold flex items-center gap-1"><i class="ph-fill ph-star"></i> 8.9</span>
+                                <span id="modal-year" class="text-xs text-zinc-300">2025</span>
+                                <span id="modal-quality" class="text-[11px] font-bold px-2 py-0.5 rounded bg-white/10 text-zinc-200">1080p FHD</span>
+                            </div>
+                            <h2 id="modal-title" class="text-2xl sm:text-3xl font-black text-white">عنوان العمل</h2>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Body Info -->
+                <div class="p-5 sm:p-6 space-y-5">
+                    <!-- Genres -->
+                    <div id="modal-genres" class="flex flex-wrap gap-2"></div>
+
+                    <!-- Synopsis -->
+                    <p id="modal-desc" class="text-sm sm:text-base text-zinc-300 leading-relaxed"></p>
+
+                    <!-- Action Buttons -->
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <button id="modal-watch-btn" class="flex-1 sm:flex-initial flex items-center justify-center gap-2 px-7 py-3 rounded-2xl bg-gradient-to-l from-goldLight via-gold to-amber-500 text-black font-extrabold text-sm sm:text-base hover:brightness-110 transition-all gold-glow">
+                            <i class="ph-fill ph-play text-xl"></i>
+                            <span>تشغيل المشاهدة</span>
+                        </button>
+                        <button id="modal-fav-btn" class="flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-white/10 hover:bg-white/15 text-white font-bold text-sm transition-all border border-white/10">
+                            <i class="ph ph-bookmark-simple text-xl text-gold"></i>
+                            <span>إضافة للمفضلة</span>
+                        </button>
+                    </div>
+
+                    <!-- Episodes Selector (Shown only for Series / Anime) -->
+                    <div id="modal-episodes-box" class="hidden pt-4 border-t border-white/10 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <h3 class="font-bold text-base text-white flex items-center gap-2">
+                                <i class="ph-fill ph-list-numbers text-gold"></i>
+                                <span>الحلقات المتوفرة</span>
+                            </h3>
+                            <span class="text-xs text-zinc-400">الموسم 1 • مترجم</span>
+                        </div>
+                        <div id="modal-episodes-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2.5"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- INTEGRATED VIDEO PLAYER MODAL (HLS.js + Custom Controls)              -->
+    <!-- ===================================================================== -->
+    <div id="player-modal" class="hidden fixed inset-0 z-[60] bg-black flex flex-col justify-between animate-fade-in select-none">
+        
+        <!-- Top Player Bar -->
+        <div id="player-top-bar" class="relative z-20 flex items-center justify-between px-4 sm:px-6 py-4 bg-gradient-to-b from-black/90 via-black/50 to-transparent transition-opacity duration-300">
+            <div class="flex items-center gap-3">
+                <button onclick="closePlayer()" class="w-10 h-10 rounded-xl bg-white/10 hover:bg-crimson text-white flex items-center justify-center transition-all">
+                    <i class="ph-bold ph-arrow-right text-xl"></i>
+                </button>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 id="player-title" class="font-bold text-sm sm:text-lg text-white line-clamp-1">اسم العرض</h3>
+                        <span id="player-live-pill" class="hidden px-2 py-0.5 rounded text-[10px] font-extrabold bg-crimsonBright text-white animate-pulse">LIVE</span>
+                    </div>
+                    <p id="player-subtitle-info" class="text-xs text-zinc-400">سيرفر 1 • 1080p Full HD</p>
+                </div>
+            </div>
+
+            <!-- Server Switcher -->
+            <div class="flex items-center gap-1.5 bg-white/10 p-1 rounded-xl border border-white/10">
+                <button onclick="switchServer(0)" class="srv-btn active px-2.5 py-1 rounded-lg text-xs font-bold bg-gold text-black transition-all">سيرفر 1</button>
+                <button onclick="switchServer(1)" class="srv-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white transition-all">سيرفر 2</button>
+                <button onclick="switchServer(2)" class="srv-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white transition-all">احتياطي</button>
+            </div>
+        </div>
+
+        <!-- Video Stage -->
+        <div class="relative flex-1 flex items-center justify-center bg-black overflow-hidden" onclick="togglePlayPause()">
+            <video id="video-element" class="w-full h-full max-h-screen object-contain" playsinline></video>
+
+            <!-- Loading Spinner -->
+            <div id="player-loader" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-black/60 pointer-events-none gap-3">
+                <div class="w-12 h-12 rounded-full border-4 border-gold/20 border-t-gold animate-spin"></div>
+                <span class="text-xs font-bold text-gold tracking-wide">جاري الاتصال بالسيرفر...</span>
+            </div>
+
+            <!-- Simulated Arabic Subtitles Overlay -->
+            <div id="subtitle-overlay" class="hidden absolute bottom-24 sm:bottom-28 inset-x-4 flex justify-center pointer-events-none">
+                <span id="subtitle-text" class="px-4 py-1.5 rounded-lg bg-black/75 text-white text-sm sm:text-xl font-bold text-center shadow-lg border border-white/10">
+                    مرحباً بكم في مشغل STREAMX الاحترافي - ترجمة عربية فورية
+                </span>
+            </div>
+
+            <!-- Center Big Play Indicator when paused -->
+            <div id="center-play-icon" class="hidden absolute inset-0 flex items-center justify-center pointer-events-none">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-gold/90 text-black flex items-center justify-center shadow-2xl gold-glow">
+                    <i class="ph-fill ph-play text-3xl sm:text-4xl ml-1"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Custom Controls -->
+        <div id="player-bottom-bar" class="relative z-20 px-4 sm:px-6 pb-5 pt-8 bg-gradient-to-t from-black/95 via-black/75 to-transparent space-y-3 transition-opacity duration-300">
+            
+            <!-- Timeline Scrubber -->
+            <div class="flex items-center gap-3" dir="ltr">
+                <span id="current-time" class="text-xs font-mono text-zinc-300 w-12 text-right">00:00</span>
+                <input type="range" id="seek-bar" value="0" min="0" max="100" step="0.1" class="flex-1" oninput="seekVideo(this.value)">
+                <span id="duration-time" class="text-xs font-mono text-zinc-400 w-12">00:00</span>
+            </div>
+
+            <!-- Control Buttons Row -->
+            <div class="flex items-center justify-between">
+                <div class="flex items-center gap-3 sm:gap-5">
+                    <!-- Play / Pause -->
+                    <button onclick="togglePlayPause()" class="text-white hover:text-gold transition-colors">
+                        <i id="play-pause-icon" class="ph-fill ph-pause text-2xl sm:text-3xl"></i>
+                    </button>
+
+                    <!-- Forward 10s (RTL right = forward) -->
+                    <button onclick="skipTime(10)" title="تقديم 10 ثواني" class="text-zinc-300 hover:text-white transition-colors">
+                        <i class="ph ph-fast-forward text-xl sm:text-2xl"></i>
+                    </button>
+
+                    <!-- Rewind 10s -->
+                    <button onclick="skipTime(-10)" title="ترجيع 10 ثواني" class="text-zinc-300 hover:text-white transition-colors">
+                        <i class="ph ph-rewind text-xl sm:text-2xl"></i>
+                    </button>
+
+                    <!-- Volume Control -->
+                    <div class="flex items-center gap-2">
+                        <button onclick="toggleMute()" class="text-zinc-300 hover:text-white transition-colors">
+                            <i id="volume-icon" class="ph-fill ph-speaker-high text-xl sm:text-2xl"></i>
+                        </button>
+                        <input type="range" id="volume-bar" min="0" max="1" step="0.05" value="1" class="hidden sm:block w-20" oninput="changeVolume(this.value)">
+                    </div>
+                </div>
+
+                <!-- Right Controls: Subtitles, Quality, Fullscreen -->
+                <div class="flex items-center gap-3 sm:gap-4">
+                    <!-- Arabic Subtitle Toggle -->
+                    <button onclick="toggleSubtitles()" id="cc-btn" class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-zinc-300 transition-all border border-white/10">
+                        <i class="ph-fill ph-subtitles text-base"></i>
+                        <span class="hidden sm:inline">الترجمة (AR)</span>
+                    </button>
+
+                    <!-- Quality Badge -->
+                    <span class="px-2.5 py-1 rounded-lg bg-gold/20 border border-gold/40 text-gold text-xs font-extrabold">
+                        1080p
+                    </span>
+
+                    <!-- Fullscreen -->
+                    <button onclick="toggleFullscreen()" class="text-zinc-200 hover:text-gold transition-colors">
+                        <i class="ph-bold ph-corners-out text-xl sm:text-2xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- SETTINGS / CUSTOM STREAM & TMDB API MODAL                             -->
+    <!-- ===================================================================== -->
+    <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md animate-fade-in">
+        <div class="glass-strong w-full max-w-lg rounded-3xl border border-white/15 p-6 space-y-6 shadow-2xl animate-slide-up">
+            <div class="flex items-center justify-between border-b border-white/10 pb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-gold/15 border border-gold/40 flex items-center justify-center text-gold">
+                        <i class="ph-fill ph-gear-six text-xl"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-extrabold text-lg text-white">إدارة المصادر والإعدادات</h3>
+                        <p class="text-xs text-zinc-400">تشغيل روابط البث المباشر أو ربط قاعدة TMDB</p>
+                    </div>
+                </div>
+                <button onclick="closeSettingsModal()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-crimson text-white flex items-center justify-center transition-all">
+                    <i class="ph-bold ph-x"></i>
+                </button>
+            </div>
+
+            <!-- Section 1: Play Custom M3U8 / MP4 Link -->
+            <div class="space-y-3 bg-white/5 p-4 rounded-2xl border border-white/10">
+                <label class="text-sm font-bold text-gold flex items-center gap-2">
+                    <i class="ph-fill ph-broadcast"></i>
+                    <span>تشغيل رابط بث مباشر (.m3u8 / .mp4)</span>
+                </label>
+                <p class="text-xs text-zinc-400">ألصق أي رابط IPTV أو فيديو مباشر لتجربته فوراً داخل مشغل التطبيق:</p>
+                <input 
+                    type="url" 
+                    id="custom-stream-url" 
+                    dir="ltr"
+                    placeholder="https://example.com/live/stream.m3u8" 
+                    class="w-full bg-obsidian text-xs sm:text-sm text-white placeholder-zinc-500 rounded-xl px-3.5 py-2.5 border border-white/15 focus:border-gold focus:outline-none"
+                >
+                <div class="flex gap-2">
+                    <input 
+                        type="text" 
+                        id="custom-stream-name" 
+                        placeholder="اسم القناة أو الفيلم (اختياري)" 
+                        class="flex-1 bg-obsidian text-xs sm:text-sm text-white placeholder-zinc-500 rounded-xl px-3.5 py-2 border border-white/15 focus:border-gold focus:outline-none"
+                    >
+                    <button onclick="playCustomStream()" class="px-5 py-2 rounded-xl bg-gradient-to-l from-goldLight to-gold text-black font-extrabold text-xs sm:text-sm hover:brightness-110 transition-all shrink-0">
+                        تشغيل الآن
+                    </button>
+                </div>
+            </div>
+
+            <!-- Section 2: TMDB API Integration -->
+            <div class="space-y-3 bg-white/5 p-4 rounded-2xl border border-white/10">
+                <label class="text-sm font-bold text-white flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <i class="ph-fill ph-database text-crimsonBright"></i>
+                        <span>مفتاح TMDB API (جلب الأفلام تلقائياً)</span>
+                    </span>
+                    <span id="tmdb-status-badge" class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">متصل بـ TMDB بنجاح</span>
+                </label>
+                <p class="text-xs text-zinc-400">أدخل مفتاح TMDB v3 الخاص بك لتحديث الأفلام والمسلسلات الرائجة تلقائياً باللغة العربية:</p>
+                <div class="flex gap-2">
+                    <input 
+                        type="text" 
+                        id="tmdb-api-input" 
+                        dir="ltr"
+                        placeholder="أدخل TMDB API Key هنا..." 
+                        class="flex-1 bg-obsidian text-xs sm:text-sm text-white placeholder-zinc-500 rounded-xl px-3.5 py-2.5 border border-white/15 focus:border-gold focus:outline-none"
+                    >
+                    <button onclick="saveTmdbKey()" class="px-4 py-2.5 rounded-xl bg-crimson hover:bg-crimsonBright text-white font-bold text-xs sm:text-sm transition-all shrink-0">
+                        حفظ وجلب
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-between text-xs text-zinc-500 pt-1">
+                <span>الإصدار 2.5 • جاهز للتحويل إلى APK</span>
+                <button onclick="clearAppCache()" class="text-zinc-400 hover:text-crimsonBright underline">إعادة ضبط البيانات</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Application Script -->
+    <script src="app.js"></script>
+</body>
+</html>
