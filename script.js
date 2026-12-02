@@ -1,6 +1,28 @@
 // Default TMDB API Key (Hardcoded for automatic loading)
 const DEFAULT_TMDB_KEY = '545f3106342f81582711fc4a510c2a0f';
 
+// Firebase Config (Replace with your project's real config from Firebase Console)
+const FIREBASE_CONFIG = {
+    apiKey: "YOUR_FIREBASE_API_KEY",
+    authDomain: "YOUR_PROJECT.firebaseapp.com",
+    projectId: "YOUR_PROJECT_ID",
+    storageBucket: "YOUR_PROJECT.appspot.com",
+    messagingSenderId: "YOUR_SENDER_ID",
+    appId: "YOUR_APP_ID"
+};
+
+let db = null;
+try {
+    if (window.firebase && FIREBASE_CONFIG.apiKey !== "YOUR_FIREBASE_API_KEY") {
+        if (!firebase.apps.length) {
+            firebase.initializeApp(FIREBASE_CONFIG);
+        }
+        db = firebase.firestore();
+    }
+} catch (e) {
+    console.warn('Firebase init skipped or pending config:', e);
+}
+
 // Reliable Working Test Streams (Open Source HLS .m3u8 & MP4)
 const STREAMS = {
     hlsLive1: 'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',
@@ -235,6 +257,29 @@ window.addEventListener('DOMContentLoaded', () => {
         fetchFromTMDB(state.tmdbKey, true);
     }
 });
+
+// =========================================================================
+// FIRESTORE STREAM FETCHER
+// =========================================================================
+async function getRemoteServers(mediaId, episodeNum = null) {
+    if (!db || !mediaId) return null;
+    try {
+        const doc = await db.collection('streams').doc(String(mediaId)).get();
+        if (!doc.exists) return null;
+
+        const data = doc.data();
+        if (episodeNum && data.episodes && Array.isArray(data.episodes[String(episodeNum)]) && data.episodes[String(episodeNum)].length > 0) {
+            return data.episodes[String(episodeNum)];
+        }
+        if (Array.isArray(data.servers) && data.servers.length > 0) {
+            return data.servers;
+        }
+        return null;
+    } catch (err) {
+        console.warn('Firestore fetch error:', err);
+        return null;
+    }
+}
 
 // Toast Notification System
 function showToast(message, type = 'gold') {
@@ -631,11 +676,16 @@ function closeDetailsModal() {
     detailsModal.classList.add('hidden');
 }
 
-function playEpisode(epNum) {
+async function playEpisode(epNum) {
     if (!state.activeMedia) return;
+    const baseMedia = state.activeMedia;
+    const remoteEpServers = await getRemoteServers(baseMedia.id, epNum);
+
     const epItem = {
-        ...state.activeMedia,
-        title: `${state.activeMedia.title} - الحلقة ${epNum}`
+        ...baseMedia,
+        title: `${baseMedia.title} - الحلقة ${epNum}`,
+        servers: remoteEpServers || baseMedia.servers,
+        _skipFirestoreLookup: Boolean(remoteEpServers)
     };
     closeDetailsModal();
     openPlayer(epItem);
@@ -649,7 +699,7 @@ function openPlayerById(id) {
     if (item) openPlayer(item);
 }
 
-function openPlayer(item) {
+async function openPlayer(item) {
     state.activeMedia = item;
     state.activeServerIndex = 0;
 
@@ -670,6 +720,16 @@ function openPlayer(item) {
     });
 
     playerModal.classList.remove('hidden');
+    document.getElementById('player-loader').classList.remove('hidden');
+
+    if (!item._skipFirestoreLookup && item.id) {
+        const remoteServers = await getRemoteServers(item.id);
+        if (remoteServers && state.activeMedia) {
+            state.activeMedia = { ...state.activeMedia, servers: remoteServers };
+            item = state.activeMedia;
+        }
+    }
+
     loadStreamSource(item.servers[0], 0);
 }
 
