@@ -2,18 +2,18 @@
 const DEFAULT_TMDB_KEY = '545f3106342f81582711fc4a510c2a0f';
 
 // Firebase Config (Replace with your project's real config from Firebase Console)
-const FIREBASE_CONFIG = {
-    apiKey: "YOUR_FIREBASE_API_KEY",
-    authDomain: "YOUR_PROJECT.firebaseapp.com",
-    projectId: "YOUR_PROJECT_ID",
-    storageBucket: "YOUR_PROJECT.appspot.com",
-    messagingSenderId: "YOUR_SENDER_ID",
-    appId: "YOUR_APP_ID"
+const firebaseConfig = {
+  apiKey: "AIzaSyCVdNdcTesk3-gN_Jo4nyC2nzcNs2cdHtg",
+  authDomain: "atfardj.firebaseapp.com",
+  projectId: "atfardj",
+  storageBucket: "atfardj.firebasestorage.app",
+  messagingSenderId: "694552841623",
+  appId: "1:694552841623:web:0a9f5a766a870af58e08d2"
 };
 
 let db = null;
 try {
-    if (window.firebase && FIREBASE_CONFIG.apiKey !== "YOUR_FIREBASE_API_KEY") {
+    if (window.firebase && FIREBASE_CONFIG.apiKey !== "AIzaSyCVdNdcTesk3-gN_Jo4nyC2nzcNs2cdHtg") {
         if (!firebase.apps.length) {
             firebase.initializeApp(FIREBASE_CONFIG);
         }
